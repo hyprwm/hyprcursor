@@ -65,33 +65,32 @@ static std::string getFirstTheme(PHYPRCURSORLOGFUNC logfn) {
     // try user directories first
 
     const auto HOMEENV = getenv("HOME");
-    if (!HOMEENV)
-        return "";
+    if (HOMEENV && *HOMEENV) {
+        const std::string HOME{HOMEENV};
 
-    const std::string HOME{HOMEENV};
-
-    for (auto& dir : userThemeDirs) {
-        const auto FULLPATH = HOME + dir;
-        if (!pathAccessible(FULLPATH)) {
-            Debug::log(HC_LOG_TRACE, logfn, "Skipping path {} because it's inaccessible.", FULLPATH);
-            continue;
-        }
-
-        // loop over dirs and see if any has a manifest.hl
-        for (auto& themeDir : std::filesystem::directory_iterator(FULLPATH)) {
-            if (!themeDir.is_directory())
-                continue;
-
-            if (!themeAccessible(themeDir.path().string())) {
-                Debug::log(HC_LOG_TRACE, logfn, "Skipping theme {} because it's inaccessible.", themeDir.path().string());
+        for (auto& dir : userThemeDirs) {
+            const auto FULLPATH = HOME + dir;
+            if (!pathAccessible(FULLPATH)) {
+                Debug::log(HC_LOG_TRACE, logfn, "Skipping path {} because it's inaccessible.", FULLPATH);
                 continue;
             }
 
-            const auto MANIFESTPATH = themeDir.path().string() + "/manifest.";
+            // loop over dirs and see if any has a manifest.hl
+            for (auto& themeDir : std::filesystem::directory_iterator(FULLPATH)) {
+                if (!themeDir.is_directory())
+                    continue;
 
-            if (std::filesystem::exists(MANIFESTPATH + "hl") || std::filesystem::exists(MANIFESTPATH + "toml")) {
-                Debug::log(HC_LOG_INFO, logfn, "getFirstTheme: found {}", themeDir.path().string());
-                return themeDir.path().stem().string();
+                if (!themeAccessible(themeDir.path().string())) {
+                    Debug::log(HC_LOG_TRACE, logfn, "Skipping theme {} because it's inaccessible.", themeDir.path().string());
+                    continue;
+                }
+
+                const auto MANIFESTPATH = themeDir.path().string() + "/manifest.";
+
+                if (std::filesystem::exists(MANIFESTPATH + "hl") || std::filesystem::exists(MANIFESTPATH + "toml")) {
+                    Debug::log(HC_LOG_INFO, logfn, "getFirstTheme: found {}", themeDir.path().string());
+                    return themeDir.path().stem().string();
+                }
             }
         }
     }
@@ -127,51 +126,50 @@ static std::string getFirstTheme(PHYPRCURSORLOGFUNC logfn) {
 
 static std::string getFullPathForThemeName(const std::string& name, PHYPRCURSORLOGFUNC logfn, bool allowDefaultFallback) {
     const auto HOMEENV = getenv("HOME");
-    if (!HOMEENV)
-        return "";
+    if (HOMEENV && *HOMEENV) {
+        const std::string HOME{HOMEENV};
 
-    const std::string HOME{HOMEENV};
-
-    for (auto& dir : userThemeDirs) {
-        const auto FULLPATH = HOME + dir;
-        if (!pathAccessible(FULLPATH)) {
-            Debug::log(HC_LOG_TRACE, logfn, "Skipping path {} because it's inaccessible.", FULLPATH);
-            continue;
-        }
-
-        // loop over dirs and see if any has a manifest.hl
-        for (auto& themeDir : std::filesystem::directory_iterator(FULLPATH)) {
-            if (!themeDir.is_directory())
-                continue;
-
-            if (!themeAccessible(themeDir.path().string())) {
-                Debug::log(HC_LOG_TRACE, logfn, "Skipping theme {} because it's inaccessible.", themeDir.path().string());
+        for (auto& dir : userThemeDirs) {
+            const auto FULLPATH = HOME + dir;
+            if (!pathAccessible(FULLPATH)) {
+                Debug::log(HC_LOG_TRACE, logfn, "Skipping path {} because it's inaccessible.", FULLPATH);
                 continue;
             }
 
-            const auto MANIFESTPATH = themeDir.path().string() + "/manifest";
+            // loop over dirs and see if any has a manifest.hl
+            for (auto& themeDir : std::filesystem::directory_iterator(FULLPATH)) {
+                if (!themeDir.is_directory())
+                    continue;
 
-            if (allowDefaultFallback && name.empty()) {
-                if (std::filesystem::exists(MANIFESTPATH + ".hl") || std::filesystem::exists(MANIFESTPATH + ".toml")) {
-                    Debug::log(HC_LOG_INFO, logfn, "getFullPathForThemeName: found {}", themeDir.path().string());
-                    return std::filesystem::canonical(themeDir.path()).string();
+                if (!themeAccessible(themeDir.path().string())) {
+                    Debug::log(HC_LOG_TRACE, logfn, "Skipping theme {} because it's inaccessible.", themeDir.path().string());
+                    continue;
                 }
-                continue;
+
+                const auto MANIFESTPATH = themeDir.path().string() + "/manifest";
+
+                if (allowDefaultFallback && name.empty()) {
+                    if (std::filesystem::exists(MANIFESTPATH + ".hl") || std::filesystem::exists(MANIFESTPATH + ".toml")) {
+                        Debug::log(HC_LOG_INFO, logfn, "getFullPathForThemeName: found {}", themeDir.path().string());
+                        return std::filesystem::canonical(themeDir.path()).string();
+                    }
+                    continue;
+                }
+
+                CManifest manifest{MANIFESTPATH};
+                if (const auto R = manifest.parse(); R.has_value()) {
+                    Debug::log(HC_LOG_ERR, logfn, "failed parsing Manifest of {}: {}", themeDir.path().string(), *R);
+                    continue;
+                }
+
+                const std::string NAME = manifest.parsedData.name;
+
+                if (NAME != name && name != themeDir.path().stem().string())
+                    continue;
+
+                Debug::log(HC_LOG_INFO, logfn, "getFullPathForThemeName: found {}", themeDir.path().string());
+                return std::filesystem::canonical(themeDir.path()).string();
             }
-
-            CManifest manifest{MANIFESTPATH};
-            if (const auto R = manifest.parse(); R.has_value()) {
-                Debug::log(HC_LOG_ERR, logfn, "failed parsing Manifest of {}: {}", themeDir.path().string(), *R);
-                continue;
-            }
-
-            const std::string NAME = manifest.parsedData.name;
-
-            if (NAME != name && name != themeDir.path().stem().string())
-                continue;
-
-            Debug::log(HC_LOG_INFO, logfn, "getFullPathForThemeName: found {}", themeDir.path().string());
-            return std::filesystem::canonical(themeDir.path()).string();
         }
     }
 
