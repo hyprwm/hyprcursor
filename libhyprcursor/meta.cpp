@@ -8,7 +8,8 @@
 
 #include "VarList.hpp"
 
-static CMeta* currentMeta = nullptr;
+// hyprlang handlers can't carry userdata, so keep this per-thread to allow parsing on multiple threads at once
+static thread_local CMeta* currentMeta = nullptr;
 
 CMeta::CMeta(const std::string& rawdata_, bool hyprlang_ /* false for toml */, bool dataIsPath) : dataPath(dataIsPath), hyprlang(hyprlang_), rawdata(rawdata_) {
     if (!dataIsPath)
