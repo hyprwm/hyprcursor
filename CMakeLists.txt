@@ -73,6 +73,10 @@ set_target_properties(
 
 target_link_libraries(hyprcursor PkgConfig::deps)
 
+# Bind our own calls to our own functions. Otherwise a host exporting a symbol
+# with the same name would interpose it.
+target_link_options(hyprcursor PRIVATE -Wl,-Bsymbolic-functions)
+
 # hyprcursor-util
 file(
   GLOB_RECURSE
